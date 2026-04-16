@@ -5,6 +5,8 @@ import "../models/task_item.dart";
 typedef OnTaskMove = Future<void> Function(TaskItem task, String toStatus);
 typedef OnTaskDelete = Future<void> Function(TaskItem task);
 typedef OnTaskEdit = Future<void> Function(TaskItem task);
+typedef OnTaskReorder = Future<void> Function(String status, List<int> orderedTaskIds);
+typedef OnTaskReference = void Function(TaskItem task);
 
 class TaskBoard extends StatelessWidget {
   const TaskBoard({
@@ -13,12 +15,16 @@ class TaskBoard extends StatelessWidget {
     required this.onMove,
     required this.onDelete,
     required this.onEdit,
+    required this.onReorder,
+    required this.onReference,
   });
 
   final List<TaskItem> tasks;
   final OnTaskMove onMove;
   final OnTaskDelete onDelete;
   final OnTaskEdit onEdit;
+  final OnTaskReorder onReorder;
+  final OnTaskReference onReference;
 
   @override
   Widget build(BuildContext context) {
@@ -31,6 +37,8 @@ class TaskBoard extends StatelessWidget {
           onMove: onMove,
           onDelete: onDelete,
           onEdit: onEdit,
+          onReorder: onReorder,
+          onReference: onReference,
         ),
         _StatusColumn(
           title: "In Progress",
@@ -39,6 +47,8 @@ class TaskBoard extends StatelessWidget {
           onMove: onMove,
           onDelete: onDelete,
           onEdit: onEdit,
+          onReorder: onReorder,
+          onReference: onReference,
         ),
         _StatusColumn(
           title: "Done",
@@ -47,13 +57,15 @@ class TaskBoard extends StatelessWidget {
           onMove: onMove,
           onDelete: onDelete,
           onEdit: onEdit,
+          onReorder: onReorder,
+          onReference: onReference,
         ),
       ],
     );
   }
 }
 
-class _StatusColumn extends StatelessWidget {
+class _StatusColumn extends StatefulWidget {
   const _StatusColumn({
     required this.title,
     required this.status,
@@ -61,6 +73,8 @@ class _StatusColumn extends StatelessWidget {
     required this.onMove,
     required this.onDelete,
     required this.onEdit,
+    required this.onReorder,
+    required this.onReference,
   });
 
   final String title;
@@ -69,39 +83,73 @@ class _StatusColumn extends StatelessWidget {
   final OnTaskMove onMove;
   final OnTaskDelete onDelete;
   final OnTaskEdit onEdit;
+  final OnTaskReorder onReorder;
+  final OnTaskReference onReference;
+
+  @override
+  State<_StatusColumn> createState() => _StatusColumnState();
+}
+
+class _StatusColumnState extends State<_StatusColumn> {
+  late List<TaskItem> orderedTasks;
+
+  @override
+  void initState() {
+    super.initState();
+    orderedTasks = [...widget.tasks]..sort((a, b) => a.sortOrder.compareTo(b.sortOrder));
+  }
+
+  @override
+  void didUpdateWidget(covariant _StatusColumn oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.tasks != widget.tasks) {
+      orderedTasks = [...widget.tasks]..sort((a, b) => a.sortOrder.compareTo(b.sortOrder));
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
     return Expanded(
-      child: DragTarget<TaskItem>(
-        onAcceptWithDetails: (details) => onMove(details.data, status),
-        builder: (context, candidateData, rejectedData) {
-          return Card(
-            margin: const EdgeInsets.all(8),
-            child: Padding(
-              padding: const EdgeInsets.all(10),
-              child: Column(
-                children: [
-                  Text(title, style: Theme.of(context).textTheme.titleMedium),
-                  const SizedBox(height: 8),
-                  Expanded(
-                    child: ListView(
-                      children: tasks.map((task) {
-                        return LongPressDraggable<TaskItem>(
-                          data: task,
-                          feedback: Material(
-                            child: _TaskCard(task: task, onMove: onMove, onDelete: onDelete, onEdit: onEdit),
-                          ),
-                          child: _TaskCard(task: task, onMove: onMove, onDelete: onDelete, onEdit: onEdit),
-                        );
-                      }).toList(),
-                    ),
-                  ),
-                ],
+      child: Card(
+        margin: const EdgeInsets.all(8),
+        child: Padding(
+          padding: const EdgeInsets.all(10),
+          child: Column(
+            children: [
+              Text(widget.title, style: Theme.of(context).textTheme.titleMedium),
+              const SizedBox(height: 8),
+              Expanded(
+                child: ReorderableListView.builder(
+                  itemCount: orderedTasks.length,
+                  onReorder: (oldIndex, newIndex) async {
+                    setState(() {
+                      if (oldIndex < newIndex) {
+                        newIndex -= 1;
+                      }
+                      final item = orderedTasks.removeAt(oldIndex);
+                      orderedTasks.insert(newIndex, item);
+                    });
+                    await widget.onReorder(widget.status, orderedTasks.map((e) => e.id).toList());
+                  },
+                  itemBuilder: (context, index) {
+                    final task = orderedTasks[index];
+                    return ReorderableDragStartListener(
+                      key: ValueKey("task-${task.id}"),
+                      index: index,
+                      child: _TaskCard(
+                        task: task,
+                        onMove: widget.onMove,
+                        onDelete: widget.onDelete,
+                        onEdit: widget.onEdit,
+                        onReference: widget.onReference,
+                      ),
+                    );
+                  },
+                ),
               ),
-            ),
-          );
-        },
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -113,12 +161,14 @@ class _TaskCard extends StatelessWidget {
     required this.onMove,
     required this.onDelete,
     required this.onEdit,
+    required this.onReference,
   });
 
   final TaskItem task;
   final OnTaskMove onMove;
   final OnTaskDelete onDelete;
   final OnTaskEdit onEdit;
+  final OnTaskReference onReference;
 
   String _formatDateTime(DateTime time) {
     String two(int v) => v.toString().padLeft(2, "0");
@@ -150,9 +200,16 @@ class _TaskCard extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Expanded(
-                  child: Text(
-                    task.title,
-                    style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600),
+                  child: InkWell(
+                    onTap: () => onReference(task),
+                    borderRadius: BorderRadius.circular(6),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 4),
+                      child: Text(
+                        task.title,
+                        style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600),
+                      ),
+                    ),
                   ),
                 ),
                 PopupMenuButton<String>(
@@ -174,6 +231,11 @@ class _TaskCard extends StatelessWidget {
                     PopupMenuDivider(),
                     PopupMenuItem(value: "delete", child: Text("删除")),
                   ],
+                ),
+                IconButton(
+                  onPressed: () => onReference(task),
+                  tooltip: "添加到聊天",
+                  icon: const Icon(Icons.add_comment_outlined),
                 ),
               ],
             ),

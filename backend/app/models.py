@@ -27,6 +27,7 @@ class Task(Base):
     description = Column(Text, nullable=True)
     status = Column(Enum(TaskStatus), nullable=False, default=TaskStatus.todo)
     priority = Column(Enum(TaskPriority), nullable=False, default=TaskPriority.medium)
+    sort_order = Column(Integer, nullable=False, default=0, server_default="0")
     created_at = Column(
         DateTime,
         default=lambda: datetime.now(ZoneInfo("Asia/Shanghai")),

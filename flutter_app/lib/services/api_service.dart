@@ -47,6 +47,14 @@ class ApiService {
     await http.delete(Uri.parse("$baseUrl/tasks/$id"));
   }
 
+  Future<void> reorderTasks({required String status, required List<int> taskIds}) async {
+    await http.post(
+      Uri.parse("$baseUrl/tasks/reorder"),
+      headers: {"Content-Type": "application/json"},
+      body: jsonEncode({"status": status, "task_ids": taskIds}),
+    );
+  }
+
   Stream<Map<String, dynamic>> chat(String message) async* {
     final request = http.Request("POST", Uri.parse("$baseUrl/chat"));
     request.headers["Content-Type"] = "application/json";

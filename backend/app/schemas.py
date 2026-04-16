@@ -11,6 +11,7 @@ class TaskBase(BaseModel):
     description: Optional[str] = ""
     status: TaskStatus = TaskStatus.todo
     priority: TaskPriority = TaskPriority.medium
+    sort_order: int = 0
 
 
 class TaskCreate(TaskBase):
@@ -22,6 +23,7 @@ class TaskUpdate(BaseModel):
     description: Optional[str] = None
     status: Optional[TaskStatus] = None
     priority: Optional[TaskPriority] = None
+    sort_order: Optional[int] = None
 
 
 class TaskOut(TaskBase):
@@ -33,3 +35,8 @@ class TaskOut(TaskBase):
 
 class ChatRequest(BaseModel):
     message: str
+
+
+class TaskReorderRequest(BaseModel):
+    status: TaskStatus
+    task_ids: list[int]

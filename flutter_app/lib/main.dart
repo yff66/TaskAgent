@@ -163,9 +163,24 @@ class _HomePageState extends State<HomePage> {
     await _refreshTasks();
   }
 
+  Future<void> _reorderTasks(String status, List<int> orderedTaskIds) async {
+    await api.reorderTasks(status: status, taskIds: orderedTaskIds);
+    await _refreshTasks();
+  }
+
   Future<void> _deleteTask(TaskItem task) async {
     await api.deleteTask(task.id);
     await _refreshTasks();
+  }
+
+  void _quoteTaskToChat(TaskItem task) {
+    final quoted = "[任务#${task.id}] ${task.title}";
+    final existing = messageController.text.trim();
+    final nextText = existing.isEmpty ? "请处理：$quoted" : "$existing\n引用：$quoted";
+    setState(() => messageController.text = nextText);
+    messageController.selection = TextSelection.fromPosition(
+      TextPosition(offset: messageController.text.length),
+    );
   }
 
   Future<void> _editTask(TaskItem task) async {
@@ -388,6 +403,8 @@ class _HomePageState extends State<HomePage> {
                     onMove: _moveTask,
                     onDelete: _deleteTask,
                     onEdit: _editTask,
+                    onReorder: _reorderTasks,
+                    onReference: _quoteTaskToChat,
                   ),
                 ),
               ],

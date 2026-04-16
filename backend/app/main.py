@@ -41,6 +41,23 @@ def ensure_task_created_at_column() -> None:
 ensure_task_created_at_column()
 
 
+def ensure_task_sort_order_column() -> None:
+    with engine.begin() as conn:
+        cols = conn.execute(text("PRAGMA table_info(tasks)")).mappings().all()
+        col_names = {c["name"] for c in cols}
+        if "sort_order" not in col_names:
+            conn.execute(text("ALTER TABLE tasks ADD COLUMN sort_order INTEGER DEFAULT 0 NOT NULL"))
+        conn.execute(
+            text(
+                "UPDATE tasks SET sort_order = id "
+                "WHERE sort_order IS NULL OR sort_order = 0"
+            )
+        )
+
+
+ensure_task_sort_order_column()
+
+
 def to_beijing_time(dt):
     bj_tz = ZoneInfo("Asia/Shanghai")
     if dt.tzinfo is None:
@@ -56,6 +73,7 @@ def task_to_dict(task: models.Task) -> dict:
         "description": task.description,
         "status": task.status.value,
         "priority": task.priority.value,
+        "sort_order": task.sort_order,
         "created_at": to_beijing_time(task.created_at).isoformat(),
     }
 
@@ -90,6 +108,14 @@ async def delete_task(task_id: int, db: Session = Depends(get_db)):
     payload = task_to_dict(task)
     crud.delete_task(db, task)
     await manager.broadcast("task_deleted", payload)
+    return {"ok": True}
+
+
+@app.post("/tasks/reorder")
+async def reorder_tasks(reorder_in: schemas.TaskReorderRequest, db: Session = Depends(get_db)):
+    crud.reorder_tasks(db, reorder_in.status, reorder_in.task_ids)
+    tasks = [task_to_dict(t) for t in crud.list_tasks(db)]
+    await manager.broadcast("tasks_sync", {"tasks": tasks})
     return {"ok": True}
 
 

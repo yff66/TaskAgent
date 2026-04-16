@@ -5,6 +5,7 @@ class TaskItem {
     required this.description,
     required this.status,
     required this.priority,
+    required this.sortOrder,
     required this.createdAt,
   });
 
@@ -13,6 +14,7 @@ class TaskItem {
   final String description;
   final String status;
   final String priority;
+  final int sortOrder;
   final DateTime createdAt;
 
   TaskItem copyWith({
@@ -20,6 +22,7 @@ class TaskItem {
     String? description,
     String? status,
     String? priority,
+    int? sortOrder,
   }) {
     return TaskItem(
       id: id,
@@ -27,6 +30,7 @@ class TaskItem {
       description: description ?? this.description,
       status: status ?? this.status,
       priority: priority ?? this.priority,
+      sortOrder: sortOrder ?? this.sortOrder,
       createdAt: createdAt,
     );
   }
@@ -38,6 +42,7 @@ class TaskItem {
       description: json["description"] as String? ?? "",
       status: json["status"] as String? ?? "todo",
       priority: json["priority"] as String? ?? "medium",
+      sortOrder: json["sort_order"] as int? ?? 0,
       createdAt: DateTime.parse(json["created_at"] as String),
     );
   }
@@ -49,6 +54,7 @@ class TaskItem {
       "description": description,
       "status": status,
       "priority": priority,
+      "sort_order": sortOrder,
       "created_at": createdAt.toIso8601String(),
     };
   }
